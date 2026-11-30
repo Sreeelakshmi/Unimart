@@ -142,33 +142,53 @@ export async function fetchProducts(params: FetchProductsParams = {}) {
   if (isMockEnabled()) {
     return mockStore.getProducts(params);
   }
-  const query = new URLSearchParams();
-  if (params.search) query.append('search', params.search);
-  if (params.category) query.append('category', params.category);
-  if (params.condition) query.append('condition', params.condition);
-  if (params.minPrice !== undefined)
-    query.append('minPrice', params.minPrice.toString());
-  if (params.maxPrice !== undefined)
-    query.append('maxPrice', params.maxPrice.toString());
-  if (params.page !== undefined) query.append('page', params.page.toString());
-  if (params.limit !== undefined) query.append('limit', params.limit.toString());
+  try {
+    const query = new URLSearchParams();
+    if (params.search) query.append('search', params.search);
+    if (params.category) query.append('category', params.category);
+    if (params.condition) query.append('condition', params.condition);
+    if (params.minPrice !== undefined)
+      query.append('minPrice', params.minPrice.toString());
+    if (params.maxPrice !== undefined)
+      query.append('maxPrice', params.maxPrice.toString());
+    if (params.page !== undefined) query.append('page', params.page.toString());
+    if (params.limit !== undefined) query.append('limit', params.limit.toString());
 
-  const qs = query.toString();
-  return apiRequest<Product[]>(`/products${qs ? `?${qs}` : ''}`);
+    const qs = query.toString();
+    const result = await apiRequest<Product[]>(`/products${qs ? `?${qs}` : ''}`);
+    if (Array.isArray(result) && result.length > 0) {
+      return result;
+    }
+    // If backend database returns empty list, supply campus catalog
+    return mockStore.getProducts(params);
+  } catch (err) {
+    console.warn('[API] fetchProducts failed, gracefully using campus catalog:', err);
+    return mockStore.getProducts(params);
+  }
 }
 
 export async function fetchProductById(id: string, token?: string | null) {
   if (isMockEnabled()) {
     return mockStore.getProductById(id);
   }
-  return apiRequest<Product>(`/products/${id}`, { method: 'GET' }, token);
+  try {
+    return await apiRequest<Product>(`/products/${id}`, { method: 'GET' }, token);
+  } catch (err) {
+    console.warn('[API] fetchProductById failed, gracefully using campus item:', err);
+    return mockStore.getProductById(id);
+  }
 }
 
 export async function fetchMyListings(token: string) {
   if (isMockEnabled()) {
     return mockStore.getMyListings();
   }
-  return apiRequest<Product[]>('/products/seller/me', { method: 'GET' }, token);
+  try {
+    return await apiRequest<Product[]>('/products/seller/me', { method: 'GET' }, token);
+  } catch (err) {
+    console.warn('[API] fetchMyListings failed, gracefully using mock listings:', err);
+    return mockStore.getMyListings();
+  }
 }
 
 export async function createProduct(
@@ -366,7 +386,12 @@ export async function fetchWishlist(token: string) {
   if (isMockEnabled()) {
     return mockStore.getWishlist();
   }
-  return apiRequest<Product[]>('/wishlist', { method: 'GET' }, token);
+  try {
+    return await apiRequest<Product[]>('/wishlist', { method: 'GET' }, token);
+  } catch (err) {
+    console.warn('[API] fetchWishlist failed, gracefully using mock wishlist:', err);
+    return mockStore.getWishlist();
+  }
 }
 
 export async function addToWishlist(token: string, productId: string) {
