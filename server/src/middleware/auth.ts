@@ -2,7 +2,7 @@
 // Clerk JWT verification and role authorization middleware
 // Secrets stay server-side only.
 
-import { requireAuth, getAuth, clerkMiddleware } from '@clerk/express';
+import { getAuth, clerkMiddleware } from '@clerk/express';
 import type { Request, Response, NextFunction } from 'express';
 
 /**
@@ -79,16 +79,14 @@ export const protect = (
     return;
   }
 
-  // If live Clerk secret key is present, let requireAuth() handle standard JWT challenge
-  if (process.env.CLERK_SECRET_KEY) {
-    requireAuth()(req, res, next);
-    return;
-  }
+  console.warn(
+    `[Auth] Unauthorized ${req.method} ${req.originalUrl}: missing or invalid Clerk session token`,
+  );
 
   res.status(401).json({
     success: false,
     error: 'UNAUTHORIZED',
-    message: 'Authentication token required.',
+    message: 'Authentication token required or session expired. Please sign in.',
   });
 };
 
